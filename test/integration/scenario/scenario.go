@@ -1326,6 +1326,7 @@ func (s *scenario) thePdfsShouldHaveEmbeddedFileWithRelationship(ctx context.Con
 
 func InitializeScenario(ctx *godog.ScenarioContext) {
 	s := &scenario{}
+	RegisterApiKeyAuthSteps(ctx, s)
 	ctx.Before(func(ctx context.Context, sc *godog.Scenario) (context.Context, error) {
 		wd, err := os.Getwd()
 		if err != nil {

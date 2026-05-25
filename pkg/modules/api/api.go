@@ -15,6 +15,7 @@ import (
 	"github.com/dlclark/regexp2"
 	"github.com/labstack/echo/v4"
 	flag "github.com/spf13/pflag"
+	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/net/http2"
 	"golang.org/x/sync/errgroup"
 
@@ -37,8 +38,7 @@ type Api struct {
 	timeout                          time.Duration
 	rootPath                         string
 	correlationIdHeader              string
-	basicAuthUsername                string
-	basicAuthPassword                string
+	apiKeys                          []string
 	downloadFromCfg                  downloadFromConfig
 	disableHealthCheckRouteTelemetry bool
 	disableRootRouteTelemetry        bool
@@ -88,6 +88,10 @@ type Route struct {
 	// this route.
 	// Optional.
 	DisableTelemetry bool
+
+	// Public marks this route as publicly accessible, bypassing authentication.
+	// Optional.
+	Public bool
 
 	// Handler is the function that handles the request.
 	// Required.
@@ -197,6 +201,7 @@ func (a *Api) Descriptor() gotenberg.ModuleDescriptor {
 			fs.String("api-root-path", "/", "Set the root path of the API - for service discovery via URL paths")
 			fs.String("api-correlation-id-header", "Gotenberg-Trace", "Set the header name to use for identifying requests")
 			fs.Bool("api-enable-basic-auth", false, "Enable basic authentication - will look for the GOTENBERG_API_BASIC_AUTH_USERNAME and GOTENBERG_API_BASIC_AUTH_PASSWORD environment variables")
+			fs.Bool("api-enable-api-key", false, "Enable x-api-key authentication — reads keys from GOTENBERG_API_KEYS environment variable (comma-separated, each key must be at least 16 characters)")
 			fs.StringSlice("api-download-from-allow-list", []string{}, "Set the allowed URLs for the download from feature using regular expressions - supports multiple values")
 			fs.StringSlice("api-download-from-deny-list", []string{}, "Set the denied URLs for the download from feature using regular expressions - supports multiple values")
 			fs.Bool("api-download-from-deny-private-ips", false, "Reject downloadFrom URLs whose host resolves to a non-public IP address (loopback, RFC1918, link-local, unique-local). Enable on deployments that accept untrusted downloadFrom sources to mitigate SSRF against internal services")
@@ -216,6 +221,7 @@ func (a *Api) Descriptor() gotenberg.ModuleDescriptor {
 			err := errors.Join(
 				fs.MarkDeprecated("api-trace-header", "use --api-correlation-id-header instead"),
 				fs.MarkDeprecated("api-disable-health-check-logging", "use --api-disable-health-check-route-telemetry instead"),
+				fs.MarkDeprecated("api-enable-basic-auth", "removed in this fork; use --api-enable-api-key instead"),
 			)
 			if err != nil {
 				panic(err)
@@ -262,19 +268,29 @@ func (a *Api) Provision(ctx *gotenberg.Context) error {
 		a.port = port
 	}
 
-	// Enable basic auth?
-	enableBasicAuth := flags.MustBool("api-enable-basic-auth")
-	if enableBasicAuth {
-		basicAuthUsername, err := gotenberg.StringEnv("GOTENBERG_API_BASIC_AUTH_USERNAME")
+	// Enable API key auth?
+	enableApiKey := flags.MustBool("api-enable-api-key")
+	if enableApiKey {
+		rawKeys, err := gotenberg.StringEnv("GOTENBERG_API_KEYS")
 		if err != nil {
-			return fmt.Errorf("get basic auth username from env: %w", err)
+			return fmt.Errorf("get API keys from env: %w", err)
 		}
-		basicAuthPassword, err := gotenberg.StringEnv("GOTENBERG_API_BASIC_AUTH_PASSWORD")
-		if err != nil {
-			return fmt.Errorf("get basic auth password from env: %w", err)
+		parts := strings.Split(rawKeys, ",")
+		var validKeys []string
+		for _, p := range parts {
+			trimmed := strings.TrimSpace(p)
+			if trimmed == "" {
+				continue
+			}
+			if len(trimmed) < 16 {
+				return fmt.Errorf("API key at index %d is too short (minimum 16 characters)", len(validKeys))
+			}
+			validKeys = append(validKeys, trimmed)
 		}
-		a.basicAuthUsername = basicAuthUsername
-		a.basicAuthPassword = basicAuthPassword
+		if len(validKeys) == 0 {
+			return errors.New("--api-enable-api-key is true but GOTENBERG_API_KEYS contains no valid keys")
+		}
+		a.apiKeys = validKeys
 	}
 
 	// Get routes from modules.
@@ -356,6 +372,11 @@ func (a *Api) Provision(ctx *gotenberg.Context) error {
 
 	// Logger.
 	a.logger = gotenberg.Logger(a)
+
+	// Warn once at startup if deprecated basic-auth env vars are present.
+	if _, err := gotenberg.StringEnv("GOTENBERG_API_BASIC_AUTH_USERNAME"); err == nil {
+		a.logger.WarnContext(context.Background(), "--api-enable-basic-auth and related env vars are deprecated and have no effect; use --api-enable-api-key instead")
+	}
 
 	// File system.
 	a.fs = gotenberg.NewFileSystem(new(gotenberg.OsMkdirAll))
@@ -507,22 +528,22 @@ func (a *Api) Start() error {
 
 	hardTimeout := a.timeout + (time.Duration(5) * time.Second)
 
-	// Basic auth?
-	var securityMiddleware echo.MiddlewareFunc
-	if a.basicAuthUsername != "" {
-		securityMiddleware = basicAuthMiddleware(a.basicAuthUsername, a.basicAuthPassword)
-	} else {
-		securityMiddleware = func(next echo.HandlerFunc) echo.HandlerFunc {
-			return func(c echo.Context) error {
-				return next(c)
-			}
-		}
+	// Create the auth failure counter once for the lifetime of this Start() call.
+	authFailureCounter, err := gotenberg.Meter().Int64Counter(
+		"api.auth.failures",
+		metric.WithDescription("Number of authentication failures"),
+	)
+	if err != nil {
+		return fmt.Errorf("create auth failure counter: %w", err)
 	}
 
 	// Add the modules' routes and their specific middlewares.
 	for _, route := range a.routes {
 		var middlewares []echo.MiddlewareFunc
-		middlewares = append(middlewares, securityMiddleware)
+
+		if !route.Public && len(a.apiKeys) > 0 {
+			middlewares = append(middlewares, apiKeyMiddleware(a.apiKeys, a.logger, authFailureCounter))
+		}
 
 		if route.IsMultipart {
 			middlewares = append(middlewares, contextMiddleware(a.fs, a.timeout, a.bodyLimit, a.downloadFromCfg))
@@ -548,7 +569,6 @@ func (a *Api) Start() error {
 		func(c echo.Context) error {
 			return c.HTML(http.StatusOK, `Hey, Gotenberg has no UI, it's an API. Head to the <a href="https://gotenberg.dev">documentation</a> to learn how to interact with it 🚀`)
 		},
-		securityMiddleware,
 	)
 
 	// Favicon route.
@@ -557,7 +577,6 @@ func (a *Api) Start() error {
 		func(c echo.Context) error {
 			return c.NoContent(http.StatusNoContent)
 		},
-		securityMiddleware,
 	)
 
 	// Let's not forget the health check routes...
@@ -588,17 +607,20 @@ func (a *Api) Start() error {
 		func(c echo.Context) error {
 			return c.String(http.StatusOK, gotenberg.Version)
 		},
-		securityMiddleware,
 	)
 
 	// ...and the debug route.
 	if a.enableDebugRoute {
+		var debugMiddlewares []echo.MiddlewareFunc
+		if len(a.apiKeys) > 0 {
+			debugMiddlewares = append(debugMiddlewares, apiKeyMiddleware(a.apiKeys, a.logger, authFailureCounter))
+		}
 		a.srv.GET(
 			fmt.Sprintf("%s%s", a.rootPath, "debug"),
 			func(c echo.Context) error {
 				return c.JSONPretty(http.StatusOK, gotenberg.Debug(), "  ")
 			},
-			securityMiddleware,
+			debugMiddlewares...,
 		)
 	}
 
@@ -611,7 +633,7 @@ func (a *Api) Start() error {
 		eg.Go(f)
 	}
 
-	err := eg.Wait()
+	err = eg.Wait()
 	if err != nil {
 		return fmt.Errorf("waiting for modules readiness: %w", err)
 	}

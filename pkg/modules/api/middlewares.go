@@ -13,9 +13,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
-	"github.com/labstack/echo/v4/middleware"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
@@ -316,15 +316,70 @@ func telemetryMiddleware(logger *slog.Logger, serverName, correlationIdHeader st
 	}
 }
 
-// basicAuthMiddleware manages basic authentication.
-func basicAuthMiddleware(username, password string) echo.MiddlewareFunc {
-	return middleware.BasicAuth(func(u string, p string, e echo.Context) (bool, error) {
-		if subtle.ConstantTimeCompare([]byte(u), []byte(username)) == 1 &&
-			subtle.ConstantTimeCompare([]byte(p), []byte(password)) == 1 {
-			return true, nil
+// apiKeyMiddleware enforces x-api-key header authentication. The counter
+// parameter must be created once (during Start) and reused across requests to
+// avoid per-request allocations.
+func apiKeyMiddleware(keys []string, logger *slog.Logger, counter metric.Int64Counter) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			ctx := c.Request().Context()
+
+			val := c.Request().Header.Get("X-Api-Key")
+
+			method := c.Request().Method
+			path := c.Path()
+			remoteIP := c.RealIP()
+
+			// Read correlation ID set by telemetryMiddleware, guarding against
+			// the discard path where the field is absent.
+			correlationId, _ := c.Get("correlationId").(string)
+
+			if val == "" {
+				const reason = "missing"
+				logger.WarnContext(ctx, "authentication failed",
+					slog.String("method", method),
+					slog.String("path", path),
+					slog.String("remote_ip", remoteIP),
+					slog.String("correlation_id", correlationId),
+					slog.String("reason", reason),
+				)
+				counter.Add(ctx, 1,
+					metric.WithAttributes(
+						attribute.String("reason", reason),
+						attribute.String("route", path),
+					),
+				)
+				return echo.ErrUnauthorized
+			}
+
+			// Compare against every configured key without short-circuiting to
+			// prevent timing-based enumeration of which position matches.
+			var matched int
+			for _, k := range keys {
+				matched |= subtle.ConstantTimeCompare([]byte(val), []byte(k))
+			}
+
+			if matched == 1 {
+				return next(c)
+			}
+
+			const reason = "invalid"
+			logger.WarnContext(ctx, "authentication failed",
+				slog.String("method", method),
+				slog.String("path", path),
+				slog.String("remote_ip", remoteIP),
+				slog.String("correlation_id", correlationId),
+				slog.String("reason", reason),
+			)
+			counter.Add(ctx, 1,
+				metric.WithAttributes(
+					attribute.String("reason", reason),
+					attribute.String("route", path),
+				),
+			)
+			return echo.ErrUnauthorized
 		}
-		return false, nil
-	})
+	}
 }
 
 // contextMiddleware, middleware for "multipart/form-data" requests, sets the

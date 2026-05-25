@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ADR 0001 — Replace HTTP Basic Auth with x-api-key</title>
+    <style>
+      :root {
+        --fg: #1a1a1a;
+        --fg-muted: #555;
+        --bg: #fafafa;
+        --bg-card: #ffffff;
+        --border: #d4d4d4;
+        --accent: #1f6feb;
+        --accent-soft: #ddeeff;
+        --rejected: #c5302b;
+        --rejected-soft: #fdecea;
+        --kept: #1f6feb;
+        --code-bg: #f0f0f0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 24px 64px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        color: var(--fg);
+        background: var(--bg);
+        line-height: 1.55;
+      }
+      .wrap {
+        max-width: 920px;
+        margin: 0 auto;
+      }
+      header.meta {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        font-size: 13px;
+        color: var(--fg-muted);
+        margin-bottom: 8px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      h1 {
+        font-size: 28px;
+        margin: 4px 0 24px;
+        line-height: 1.25;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 40px 0 12px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--border);
+      }
+      h3 {
+        font-size: 16px;
+        margin: 24px 0 8px;
+      }
+      p {
+        margin: 8px 0;
+      }
+      code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.92em;
+        background: var(--code-bg);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      .summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 12px 0 24px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+        font-size: 14px;
+      }
+      .summary-table th,
+      .summary-table td {
+        text-align: left;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      .summary-table tr:last-child td {
+        border-bottom: none;
+      }
+      .summary-table th {
+        background: #f4f4f4;
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--fg-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .summary-table td:first-child {
+        width: 38%;
+        font-weight: 500;
+      }
+      .options-list {
+        list-style: none;
+        padding: 0;
+        margin: 12px 0;
+      }
+      .options-list li {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--rejected);
+        padding: 10px 14px;
+        margin-bottom: 8px;
+        border-radius: 4px;
+      }
+      .options-list li.kept {
+        border-left-color: var(--kept);
+        background: #f6fbff;
+      }
+      .options-list .label {
+        font-weight: 600;
+        display: inline-block;
+        margin-right: 8px;
+      }
+      .options-list .tag-rejected,
+      .options-list .tag-kept {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        padding: 1px 7px;
+        border-radius: 3px;
+        vertical-align: 2px;
+        margin-right: 8px;
+      }
+      .options-list .tag-rejected {
+        background: var(--rejected-soft);
+        color: var(--rejected);
+      }
+      .options-list .tag-kept {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .diagram {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 24px;
+        margin: 16px 0 24px;
+        overflow-x: auto;
+      }
+      .diagram svg {
+        display: block;
+        margin: 0 auto;
+        max-width: 100%;
+        height: auto;
+      }
+      .legend {
+        display: flex;
+        gap: 24px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        color: var(--fg-muted);
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px dashed var(--border);
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .legend-swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1px solid #999;
+      }
+      .consequences li {
+        margin-bottom: 6px;
+      }
+      footer {
+        margin-top: 48px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="meta">
+        <span class="badge">ADR 0001</span>
+        <span>Status: accepted</span>
+        <span>·</span>
+        <span>2026-05-25</span>
+      </header>
+
+      <h1>
+        Replace HTTP Basic Auth with <code>x-api-key</code> header
+        authentication
+      </h1>
+
+      <p>
+        This fork removes the upstream
+        <code>--api-enable-basic-auth</code> mechanism and replaces it with a
+        static, env-provisioned <code>x-api-key</code> header scheme via
+        <code>--api-enable-api-key</code> and
+        <code>GOTENBERG_API_KEYS</code> (comma-separated list). The change
+        targets internal service-to-service traffic only; humans do not
+        authenticate against this deployment.
+      </p>
+
+      <h2>Decision summary</h2>
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th>Decision</th>
+            <th>Choice</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Coexistence with Basic Auth</td>
+            <td>
+              Replace entirely. Basic Auth flags become deprecated no-ops.
+            </td>
+          </tr>
+          <tr>
+            <td>Key issuance model</td>
+            <td>Static, env-provisioned. No issuance endpoint.</td>
+          </tr>
+          <tr>
+            <td>Number of keys</td>
+            <td>
+              Multiple, comma-separated in <code>GOTENBERG_API_KEYS</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>Routes protected</td>
+            <td><code>/forms/*</code> and <code>/debug</code>.</td>
+          </tr>
+          <tr>
+            <td>Public routes</td>
+            <td>
+              <code>/health</code>, <code>/version</code>,
+              <code>/prometheus/metrics</code>, <code>/</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>Flag name</td>
+            <td><code>--api-enable-api-key</code></td>
+          </tr>
+          <tr>
+            <td>Env var</td>
+            <td><code>GOTENBERG_API_KEYS</code></td>
+          </tr>
+          <tr>
+            <td>Failure response</td>
+            <td>
+              <code>401</code>, Echo default body, no
+              <code>WWW-Authenticate</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>Failure logging</td>
+            <td>
+              <code>WARN</code> with <code>method</code>, <code>path</code>,
+              <code>remote_ip</code>, <code>correlation_id</code>,
+              <code>reason</code>. Never the key.
+            </td>
+          </tr>
+          <tr>
+            <td>Telemetry</td>
+            <td>
+              OTEL counter <code>api.auth.failures</code> with
+              <code>reason</code> + <code>route</code> attrs.
+            </td>
+          </tr>
+          <tr>
+            <td>Carve-out mechanism</td>
+            <td>
+              <code>Public bool</code> field on <code>api.Route</code> (mirrors
+              <code>DisableTelemetry</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>Empty-keys startup</td>
+            <td>Fail-fast at boot.</td>
+          </tr>
+          <tr>
+            <td>Per-key validation</td>
+            <td>
+              Trim whitespace, drop empty entries, reject keys shorter than 16
+              chars.
+            </td>
+          </tr>
+          <tr>
+            <td>Comparison</td>
+            <td>
+              <code>subtle.ConstantTimeCompare</code> against every key, no
+              short-circuit on mismatch.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Auth middleware flow</h2>
+      <div class="diagram">
+        <svg
+          viewBox="0 0 760 720"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="Auth middleware decision flow"
+        >
+          <defs>
+            <marker
+              id="arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#444" />
+            </marker>
+            <style>
+              .node {
+                fill: #ffffff;
+                stroke: #444;
+                stroke-width: 1.4;
+              }
+              .pass {
+                fill: #e8f5ea;
+                stroke: #2f7d3a;
+              }
+              .deny {
+                fill: #fdecea;
+                stroke: #c5302b;
+              }
+              .decision {
+                fill: #fff8e1;
+                stroke: #a07b00;
+              }
+              .label {
+                font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+                font-size: 13px;
+                fill: #1a1a1a;
+              }
+              .label-bold {
+                font-weight: 600;
+              }
+              .edge {
+                stroke: #444;
+                stroke-width: 1.4;
+                fill: none;
+              }
+              .edge-label {
+                font-family: ui-monospace, Menlo, monospace;
+                font-size: 11px;
+                fill: #555;
+              }
+            </style>
+          </defs>
+
+          <!-- Start -->
+          <rect class="node" x="290" y="20" width="180" height="44" rx="22" />
+          <text class="label label-bold" x="380" y="47" text-anchor="middle">
+            Request arrives at route
+          </text>
+
+          <!-- D1: route.Public? -->
+          <polygon
+            class="node decision"
+            points="380,100 530,160 380,220 230,160"
+          />
+          <text class="label label-bold" x="380" y="155" text-anchor="middle">
+            route.Public
+          </text>
+          <text class="label" x="380" y="173" text-anchor="middle">
+            == true ?
+          </text>
+
+          <!-- Pass through (public) -->
+          <rect
+            class="node pass"
+            x="580"
+            y="138"
+            width="160"
+            height="44"
+            rx="6"
+          />
+          <text class="label label-bold" x="660" y="158" text-anchor="middle">
+            Pass through
+          </text>
+          <text class="label" x="660" y="174" text-anchor="middle">
+            (no auth check)
+          </text>
+
+          <!-- D2: x-api-key header present? -->
+          <polygon
+            class="node decision"
+            points="380,260 560,330 380,400 200,330"
+          />
+          <text class="label label-bold" x="380" y="325" text-anchor="middle">
+            x-api-key header
+          </text>
+          <text class="label" x="380" y="343" text-anchor="middle">
+            present and non-empty?
+          </text>
+
+          <!-- Deny: missing -->
+          <rect
+            class="node deny"
+            x="20"
+            y="308"
+            width="160"
+            height="60"
+            rx="6"
+          />
+          <text class="label label-bold" x="100" y="328" text-anchor="middle">
+            401 Unauthorized
+          </text>
+          <text class="label" x="100" y="346" text-anchor="middle">
+            WARN log:
+          </text>
+          <text class="label" x="100" y="362" text-anchor="middle">
+            reason=missing
+          </text>
+
+          <!-- Step: compare against all keys -->
+          <rect class="node" x="260" y="440" width="240" height="58" rx="6" />
+          <text class="label label-bold" x="380" y="462" text-anchor="middle">
+            Compare against all keys
+          </text>
+          <text class="label" x="380" y="480" text-anchor="middle">
+            subtle.ConstantTimeCompare
+          </text>
+          <text class="label" x="380" y="494" text-anchor="middle">
+            (no short-circuit on mismatch)
+          </text>
+
+          <!-- D3: any match? -->
+          <polygon
+            class="node decision"
+            points="380,530 530,590 380,650 230,590"
+          />
+          <text class="label label-bold" x="380" y="595" text-anchor="middle">
+            Any key
+          </text>
+          <text class="label" x="380" y="613" text-anchor="middle">
+            matched?
+          </text>
+
+          <!-- Pass through (authenticated) -->
+          <rect
+            class="node pass"
+            x="580"
+            y="568"
+            width="160"
+            height="44"
+            rx="6"
+          />
+          <text class="label label-bold" x="660" y="588" text-anchor="middle">
+            next(c)
+          </text>
+          <text class="label" x="660" y="604" text-anchor="middle">
+            (authenticated)
+          </text>
+
+          <!-- Deny: invalid -->
+          <rect
+            class="node deny"
+            x="120"
+            y="668"
+            width="320"
+            height="44"
+            rx="6"
+          />
+          <text class="label label-bold" x="280" y="688" text-anchor="middle">
+            401 Unauthorized
+          </text>
+          <text class="label" x="280" y="704" text-anchor="middle">
+            WARN log: reason=invalid · OTEL counter++
+          </text>
+
+          <!-- Edges -->
+          <!-- Start -> D1 -->
+          <path class="edge" d="M 380 64 L 380 100" marker-end="url(#arrow)" />
+
+          <!-- D1 yes (public) -> Pass -->
+          <path class="edge" d="M 530 160 L 580 160" marker-end="url(#arrow)" />
+          <text class="edge-label" x="555" y="153" text-anchor="middle">
+            yes
+          </text>
+
+          <!-- D1 no -> D2 -->
+          <path class="edge" d="M 380 220 L 380 260" marker-end="url(#arrow)" />
+          <text class="edge-label" x="392" y="245">no</text>
+
+          <!-- D2 no -> deny missing -->
+          <path class="edge" d="M 200 330 L 180 330" marker-end="url(#arrow)" />
+          <text class="edge-label" x="190" y="323" text-anchor="middle">
+            no
+          </text>
+
+          <!-- D2 yes -> compare -->
+          <path class="edge" d="M 380 400 L 380 440" marker-end="url(#arrow)" />
+          <text class="edge-label" x="392" y="425">yes</text>
+
+          <!-- compare -> D3 -->
+          <path class="edge" d="M 380 498 L 380 530" marker-end="url(#arrow)" />
+
+          <!-- D3 yes -> next(c) -->
+          <path class="edge" d="M 530 590 L 580 590" marker-end="url(#arrow)" />
+          <text class="edge-label" x="555" y="583" text-anchor="middle">
+            yes
+          </text>
+
+          <!-- D3 no -> deny invalid -->
+          <path class="edge" d="M 380 650 L 280 668" marker-end="url(#arrow)" />
+          <text class="edge-label" x="316" y="666">no</text>
+        </svg>
+
+        <div class="legend">
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #fff8e1; border-color: #a07b00"
+            ></span>
+            decision
+          </div>
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #e8f5ea; border-color: #2f7d3a"
+            ></span>
+            pass / allow
+          </div>
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #fdecea; border-color: #c5302b"
+            ></span>
+            deny (401)
+          </div>
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #ffffff; border-color: #444"
+            ></span>
+            process step
+          </div>
+        </div>
+      </div>
+
+      <h2>Considered options</h2>
+      <ul class="options-list">
+        <li>
+          <span class="tag-rejected">Rejected</span>
+          <span class="label"
+            >Keep Basic Auth, add x-api-key alongside (OR coexistence).</span
+          >
+          Basic Auth is unused in this deployment; carrying two code paths adds
+          surface area with no operational user.
+        </li>
+        <li>
+          <span class="tag-rejected">Rejected</span>
+          <span class="label"
+            >Dynamic key issuance via a Gotenberg-exposed admin endpoint.</span
+          >
+          Would force Gotenberg to grow persistence, an admin-auth bootstrap,
+          and key-lifecycle management, breaking its stateless design. If
+          issuance becomes a need later, it belongs in a sidecar service, not
+          the fork.
+        </li>
+        <li>
+          <span class="tag-rejected">Rejected</span>
+          <span class="label">Single shared key.</span>
+          Loses per-consumer revocation and forces a maintenance-window
+          rotation. Multiple comma-separated keys cost ~10 lines of code and
+          unlock zero-downtime rotation.
+        </li>
+        <li>
+          <span class="tag-rejected">Rejected</span>
+          <span class="label"
+            >Protect every route, including <code>/health</code> and
+            <code>/prometheus/metrics</code>.</span
+          >
+          Inherits the upstream operational footgun: load balancers and
+          Prometheus scrapers need credential-free access. Carve-out is
+          intentional.
+        </li>
+        <li>
+          <span class="tag-rejected">Rejected</span>
+          <span class="label"
+            >Per-route allowlist hardcoded in the api module.</span
+          >
+          Couples the api module to every other module's route paths. The
+          <code>Public bool</code> field on <code>api.Route</code> mirrors the
+          existing <code>DisableTelemetry</code> pattern and keeps the
+          declaration local to each module.
+        </li>
+        <li class="kept">
+          <span class="tag-kept">Accepted</span>
+          <span class="label"
+            >Static, env-provisioned multiple keys; carve out public routes via
+            <code>Public bool</code>.</span
+          >
+          Matches Gotenberg's stateless, env-driven configuration style. Minimal
+          blast radius for the change; consumers receive keys through the
+          operator's existing secret-distribution mechanism (k8s Secret, Vault,
+          password manager, etc.).
+        </li>
+      </ul>
+
+      <h2>Consequences</h2>
+      <ul class="consequences">
+        <li>
+          <code>--api-enable-basic-auth</code>,
+          <code>GOTENBERG_API_BASIC_AUTH_USERNAME</code>, and
+          <code>GOTENBERG_API_BASIC_AUTH_PASSWORD</code> remain registered as
+          deprecated and log a warning at startup if set. They have no effect.
+          Scheduled for removal one fork-release cycle after this ADR.
+        </li>
+        <li>
+          Failed auth returns <code>401</code> with Echo's default body for both
+          missing and invalid keys; no signal to an attacker about which case
+          occurred. The rejected key is never logged or returned.
+        </li>
+        <li>
+          Startup fails fast if <code>--api-enable-api-key=true</code> and
+          <code>GOTENBERG_API_KEYS</code> is empty, all-whitespace, or contains
+          only entries shorter than 16 characters.
+        </li>
+        <li>
+          Key comparison loops through every configured key with
+          <code>subtle.ConstantTimeCompare</code> and does not short-circuit on
+          first mismatch, to avoid leaking the configured key count via timing.
+        </li>
+        <li>
+          Auth failures emit a <code>WARN</code>-level structured log
+          (<code>method</code>, <code>path</code>, <code>remote_ip</code>,
+          <code>correlation_id</code>, <code>reason</code>) and increment OTEL
+          counter <code>api.auth.failures</code> with <code>reason</code> and
+          <code>route</code> attributes.
+        </li>
+      </ul>
+
+      <footer>
+        Paired with <code>0001-x-api-key-replaces-basic-auth.md</code>. This
+        HTML companion is for human review; the Markdown file is the source of
+        record.
+      </footer>
+    </div>
+  </body>
+</html>
