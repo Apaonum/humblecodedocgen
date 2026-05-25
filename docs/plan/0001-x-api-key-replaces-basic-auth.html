@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plan 0001 — x-api-key replaces Basic Auth</title>
+    <style>
+      :root {
+        --fg: #1a1a1a;
+        --fg-muted: #555;
+        --bg: #fafafa;
+        --bg-card: #ffffff;
+        --border: #d4d4d4;
+        --accent: #1f6feb;
+        --accent-soft: #ddeeff;
+        --rejected: #c5302b;
+        --rejected-soft: #fdecea;
+        --pass: #2f7d3a;
+        --pass-soft: #e8f5ea;
+        --warn: #a07b00;
+        --warn-soft: #fff8e1;
+        --code-bg: #f0f0f0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 24px 64px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        color: var(--fg);
+        background: var(--bg);
+        line-height: 1.55;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+      }
+      header.meta {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        font-size: 13px;
+        color: var(--fg-muted);
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .badge-strategy {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      h1 {
+        font-size: 28px;
+        margin: 4px 0 16px;
+        line-height: 1.25;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 40px 0 12px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--border);
+      }
+      h3 {
+        font-size: 16px;
+        margin: 24px 0 8px;
+        color: var(--accent);
+      }
+      p {
+        margin: 8px 0;
+      }
+      code,
+      kbd {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.92em;
+        background: var(--code-bg);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      .source-of-truth {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        padding: 12px 16px;
+        border-radius: 4px;
+        margin: 16px 0 24px;
+        font-size: 14px;
+      }
+      .source-of-truth strong {
+        color: var(--accent);
+      }
+      table.data {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 12px 0 24px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+        font-size: 14px;
+      }
+      table.data th,
+      table.data td {
+        text-align: left;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      table.data tr:last-child td {
+        border-bottom: none;
+      }
+      table.data th {
+        background: #f4f4f4;
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--fg-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      table.data td:first-child {
+        font-weight: 500;
+      }
+      ul.tight li {
+        margin-bottom: 4px;
+      }
+      ul.tasks {
+        list-style: none;
+        padding: 0;
+      }
+      ul.tasks li {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        padding: 8px 12px;
+        margin-bottom: 6px;
+        border-radius: 3px;
+        font-size: 14px;
+      }
+      ul.tasks li .tid {
+        display: inline-block;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+        min-width: 38px;
+        margin-right: 8px;
+      }
+      .phase-block {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin-bottom: 18px;
+      }
+      .phase-block h3 {
+        margin-top: 0;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .phase-block .phase-letter {
+        display: inline-block;
+        background: var(--accent);
+        color: white;
+        width: 22px;
+        height: 22px;
+        line-height: 22px;
+        text-align: center;
+        border-radius: 50%;
+        font-weight: 700;
+        font-size: 13px;
+      }
+      .diagram {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 24px;
+        margin: 16px 0 24px;
+        overflow-x: auto;
+      }
+      .diagram svg {
+        display: block;
+        margin: 0 auto;
+        max-width: 100%;
+        height: auto;
+      }
+      .legend {
+        display: flex;
+        gap: 24px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        color: var(--fg-muted);
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px dashed var(--border);
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .legend-swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1px solid #999;
+      }
+      .risks li {
+        margin-bottom: 8px;
+      }
+      .out-of-scope li {
+        color: var(--fg-muted);
+      }
+      footer {
+        margin-top: 48px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="meta">
+        <span class="badge">Plan 0001</span>
+        <span class="badge badge-strategy"
+          >Single PR · code-first · test-alongside</span
+        >
+        <span>2026-05-25</span>
+      </header>
+
+      <h1>Implementation Plan — <code>x-api-key</code> replaces Basic Auth</h1>
+
+      <div class="source-of-truth">
+        <strong>Source of truth (design):</strong>
+        <code>docs/adr/0001-x-api-key-replaces-basic-auth.md</code> ·
+        <code>docs/adr/0001-x-api-key-replaces-basic-auth.html</code>. The ADR
+        is locked. This plan covers <em>what to build and in what order</em>,
+        not what to decide.
+      </div>
+
+      <h2>Implementation pipeline</h2>
+      <div class="diagram">
+        <svg
+          viewBox="0 0 800 900"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="Implementation phase pipeline"
+        >
+          <defs>
+            <marker
+              id="arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#444" />
+            </marker>
+            <style>
+              .phase {
+                fill: #ffffff;
+                stroke: #1f6feb;
+                stroke-width: 1.6;
+              }
+              .phase-tests {
+                fill: #f4faff;
+                stroke: #1f6feb;
+                stroke-width: 1.6;
+              }
+              .phase-docs {
+                fill: #fffaf0;
+                stroke: #a07b00;
+                stroke-width: 1.6;
+              }
+              .phase-verify {
+                fill: #e8f5ea;
+                stroke: #2f7d3a;
+                stroke-width: 1.6;
+              }
+              .phase-title {
+                font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+                font-size: 14px;
+                font-weight: 700;
+                fill: #1a1a1a;
+              }
+              .phase-task {
+                font-family: ui-monospace, Menlo, monospace;
+                font-size: 11.5px;
+                fill: #1a1a1a;
+              }
+              .phase-letter-circle {
+                fill: #1f6feb;
+              }
+              .phase-letter-circle-docs {
+                fill: #a07b00;
+              }
+              .phase-letter-circle-verify {
+                fill: #2f7d3a;
+              }
+              .phase-letter {
+                font-family: -apple-system, "Segoe UI", sans-serif;
+                font-size: 13px;
+                font-weight: 700;
+                fill: white;
+              }
+              .edge {
+                stroke: #444;
+                stroke-width: 1.6;
+                fill: none;
+              }
+              .edge-label {
+                font-family: ui-monospace, Menlo, monospace;
+                font-size: 10.5px;
+                fill: #555;
+              }
+            </style>
+          </defs>
+
+          <!-- Phase A: Structural prep -->
+          <rect class="phase" x="220" y="20" width="360" height="90" rx="8" />
+          <circle class="phase-letter-circle" cx="240" cy="44" r="12" />
+          <text class="phase-letter" x="240" y="48" text-anchor="middle">
+            A
+          </text>
+          <text class="phase-title" x="260" y="48">Structural prep</text>
+          <text class="phase-task" x="240" y="76">
+            T1 · Add Public bool field on api.Route
+          </text>
+          <text class="phase-task" x="240" y="96">
+            T2 · Mark /prometheus/metrics Public: true
+          </text>
+
+          <!-- A -> B -->
+          <path class="edge" d="M 400 110 L 400 145" marker-end="url(#arrow)" />
+
+          <!-- Phase B: New auth implementation -->
+          <rect class="phase" x="220" y="145" width="360" height="115" rx="8" />
+          <circle class="phase-letter-circle" cx="240" cy="169" r="12" />
+          <text class="phase-letter" x="240" y="173">B</text>
+          <text class="phase-title" x="260" y="173">
+            New auth implementation
+          </text>
+          <text class="phase-task" x="240" y="201">
+            T3 · apiKeyMiddleware + OTEL counter
+          </text>
+          <text class="phase-task" x="240" y="221">
+            T4 · Api struct: replace basicAuth* with apiKeys[]
+          </text>
+          <text class="phase-task" x="240" y="241">
+            T5 · Flag --api-enable-api-key + env validation
+          </text>
+
+          <!-- B -> C -->
+          <path class="edge" d="M 400 260 L 400 295" marker-end="url(#arrow)" />
+
+          <!-- Phase C: Wire & deprecate -->
+          <rect class="phase" x="220" y="295" width="360" height="135" rx="8" />
+          <circle class="phase-letter-circle" cx="240" cy="319" r="12" />
+          <text class="phase-letter" x="240" y="323">C</text>
+          <text class="phase-title" x="260" y="323">Wire and deprecate</text>
+          <text class="phase-task" x="240" y="351">
+            T6 · MarkDeprecated basic-auth flag + env
+          </text>
+          <text class="phase-task" x="240" y="371">
+            T7 · Per-route loop: conditional apiKeyMiddleware
+          </text>
+          <text class="phase-task" x="240" y="391">
+            T8 · Hardcoded routes: / /favicon /version public; /debug protected
+          </text>
+          <text class="phase-task" x="240" y="411">
+            T9 · Delete basicAuthMiddleware
+          </text>
+
+          <!-- C -> split -->
+          <path class="edge" d="M 400 430 L 400 460" />
+          <!-- split branches: left to D, right to E -->
+          <path class="edge" d="M 400 460 L 200 460" />
+          <path class="edge" d="M 400 460 L 600 460" />
+          <path class="edge" d="M 200 460 L 200 490" marker-end="url(#arrow)" />
+          <path class="edge" d="M 600 460 L 600 490" marker-end="url(#arrow)" />
+          <text class="edge-label" x="300" y="455" text-anchor="middle">
+            parallel
+          </text>
+          <text class="edge-label" x="500" y="455" text-anchor="middle">
+            parallel
+          </text>
+
+          <!-- Phase D: Tests (left) -->
+          <rect
+            class="phase-tests"
+            x="20"
+            y="490"
+            width="360"
+            height="155"
+            rx="8"
+          />
+          <circle class="phase-letter-circle" cx="40" cy="514" r="12" />
+          <text class="phase-letter" x="40" y="518">D</text>
+          <text class="phase-title" x="60" y="518">Tests</text>
+          <text class="phase-task" x="40" y="546">
+            T10 · Unit tests for apiKeyMiddleware
+          </text>
+          <text class="phase-task" x="40" y="566">
+            T11 · Unit tests for Provision validation
+          </text>
+          <text class="phase-task" x="40" y="586">
+            T12 · Gherkin feature (tag api-key-auth)
+          </text>
+          <text class="phase-task" x="40" y="606">
+            T13 · Step definitions in test/integration
+          </text>
+          <text
+            class="phase-task"
+            x="40"
+            y="630"
+            style="font-style: italic; fill: #555"
+          >
+            9 scenarios incl. startup-fails-on-empty
+          </text>
+
+          <!-- Phase E: Config & docs (right) -->
+          <rect
+            class="phase-docs"
+            x="420"
+            y="490"
+            width="360"
+            height="155"
+            rx="8"
+          />
+          <circle class="phase-letter-circle-docs" cx="440" cy="514" r="12" />
+          <text class="phase-letter" x="440" y="518">E</text>
+          <text class="phase-title" x="460" y="518">
+            Config and operator docs
+          </text>
+          <text class="phase-task" x="440" y="546">
+            T14 · compose.yaml env block
+          </text>
+          <text class="phase-task" x="440" y="566">
+            T15 · Makefile env defaults
+          </text>
+          <text class="phase-task" x="440" y="586">
+            T16 · .bruno collection + env var
+          </text>
+          <text class="phase-task" x="440" y="606">
+            T17 · README / runbook note (optional)
+          </text>
+
+          <!-- D and E merge into F -->
+          <path class="edge" d="M 200 645 L 200 680" />
+          <path class="edge" d="M 600 645 L 600 680" />
+          <path class="edge" d="M 200 680 L 400 680" />
+          <path class="edge" d="M 600 680 L 400 680" />
+          <path class="edge" d="M 400 680 L 400 710" marker-end="url(#arrow)" />
+
+          <!-- Phase F: Verification -->
+          <rect
+            class="phase-verify"
+            x="220"
+            y="710"
+            width="360"
+            height="160"
+            rx="8"
+          />
+          <circle class="phase-letter-circle-verify" cx="240" cy="734" r="12" />
+          <text class="phase-letter" x="240" y="738">F</text>
+          <text class="phase-title" x="260" y="738">
+            Verification gates (all required)
+          </text>
+          <text class="phase-task" x="240" y="766">
+            V1 · make fmt + lint + prettify + lint-prettier
+          </text>
+          <text class="phase-task" x="240" y="786">V2 · make test-unit</text>
+          <text class="phase-task" x="240" y="806">
+            V3 · make build + test-integration TAGS=api-key-auth
+          </text>
+          <text class="phase-task" x="240" y="826">
+            V4 · manual smoke: curl /health, /forms/*, /debug
+          </text>
+          <text
+            class="phase-task"
+            x="240"
+            y="850"
+            style="font-style: italic; fill: #2f7d3a"
+          >
+            → Merge after all 4 gates pass
+          </text>
+        </svg>
+
+        <div class="legend">
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #ffffff; border-color: #1f6feb"
+            ></span>
+            implementation phase (sequential)
+          </div>
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #f4faff; border-color: #1f6feb"
+            ></span>
+            tests
+          </div>
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #fffaf0; border-color: #a07b00"
+            ></span>
+            config &amp; docs
+          </div>
+          <div class="legend-item">
+            <span
+              class="legend-swatch"
+              style="background: #e8f5ea; border-color: #2f7d3a"
+            ></span>
+            verification
+          </div>
+        </div>
+      </div>
+
+      <h2>Goals</h2>
+      <ul class="tight">
+        <li>
+          <strong>G1.</strong> When the feature is enabled, every
+          <code>POST /forms/*</code> and <code>GET /debug</code> request
+          requires a matching <code>x-api-key</code>.
+        </li>
+        <li>
+          <strong>G2.</strong> <code>/health</code>, <code>/version</code>,
+          <code>/</code>, <code>/favicon.ico</code>, and
+          <code>/prometheus/metrics</code> are always public.
+        </li>
+        <li>
+          <strong>G3.</strong> Old Basic Auth flag and env vars remain
+          registered, log a startup WARN if set, and do nothing.
+        </li>
+        <li>
+          <strong>G4.</strong> Startup fails fast if the feature is enabled but
+          no valid keys are configured (empty, whitespace, or any key under 16
+          chars).
+        </li>
+        <li>
+          <strong>G5.</strong> Failed auth returns <code>401</code> with Echo's
+          default body; missing-vs-invalid is indistinguishable to the caller;
+          no <code>WWW-Authenticate</code>.
+        </li>
+        <li>
+          <strong>G6.</strong> Each failure emits one WARN log line with
+          structured fields (<code>method</code>, <code>path</code>,
+          <code>remote_ip</code>, <code>correlation_id</code>,
+          <code>reason</code>) and increments OTEL counter
+          <code>api.auth.failures</code>. The key is never logged.
+        </li>
+        <li>
+          <strong>G7.</strong> Key comparison loops through every configured key
+          with <code>subtle.ConstantTimeCompare</code> and does not
+          short-circuit on first mismatch.
+        </li>
+        <li>
+          <strong>G8.</strong> Tagged integration tests
+          (<code>api-key-auth</code>) and unit tests cover all branches.
+        </li>
+      </ul>
+
+      <h2>Contracts</h2>
+      <table class="data">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Contract</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>C1</td>
+            <td>
+              <code>api.Route</code> gains exported field
+              <code>Public bool</code> (default <code>false</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>C2</td>
+            <td>
+              <code>api.Api</code> struct: <code>basicAuthUsername</code>,
+              <code>basicAuthPassword</code> removed;
+              <code>apiKeys []string</code> added.
+            </td>
+          </tr>
+          <tr>
+            <td>C3</td>
+            <td>
+              New CLI flag <code>--api-enable-api-key</code> (bool, default
+              <code>false</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>C4</td>
+            <td>
+              New env var <code>GOTENBERG_API_KEYS</code> (comma-separated
+              list).
+            </td>
+          </tr>
+          <tr>
+            <td>C5</td>
+            <td>
+              OTEL int64 counter <code>api.auth.failures</code> with attributes
+              <code>reason</code> (<code>"missing"</code> |
+              <code>"invalid"</code>) and <code>route</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>C6</td>
+            <td>No new exported types or interfaces beyond C1 and C2.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Discovered facts (codebase grounding)</h2>
+      <p>Verified at plan time. Do not re-discover during implementation.</p>
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Fact</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>/health</code> is already public — no
+              <code>securityMiddleware</code>
+            </td>
+            <td><code>pkg/modules/api/api.go:570-583</code></td>
+          </tr>
+          <tr>
+            <td>
+              <code>/version</code> currently protected — needs flip to public
+            </td>
+            <td><code>pkg/modules/api/api.go:586-592</code></td>
+          </tr>
+          <tr>
+            <td>
+              <code>/</code> and <code>/favicon.ico</code> currently protected —
+              need flip to public
+            </td>
+            <td><code>pkg/modules/api/api.go:546-561</code></td>
+          </tr>
+          <tr>
+            <td>
+              <code>/debug</code> currently protected — stays protected (use new
+              middleware)
+            </td>
+            <td><code>pkg/modules/api/api.go:594-603</code></td>
+          </tr>
+          <tr>
+            <td>
+              <code>/prometheus/metrics</code> registered via
+              <code>Routes()</code> — uses new <code>Public: true</code>
+            </td>
+            <td><code>pkg/modules/prometheus/prometheus.go:181-196</code></td>
+          </tr>
+          <tr>
+            <td><code>gotenberg.Meter()</code> already in use in api module</td>
+            <td><code>pkg/modules/api/middlewares.go:170</code></td>
+          </tr>
+          <tr>
+            <td>
+              Basic Auth currently uses
+              <code>subtle.ConstantTimeCompare</code> — reuse
+            </td>
+            <td><code>pkg/modules/api/middlewares.go:319-328</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Task list by phase</h2>
+
+      <div class="phase-block">
+        <h3>
+          <span
+            class="phase-letter"
+            style="
+              background: var(--accent);
+              border-radius: 50%;
+              width: 22px;
+              height: 22px;
+              line-height: 22px;
+              text-align: center;
+              color: white;
+            "
+            >A</span
+          >
+          Structural prep
+        </h3>
+        <ul class="tasks">
+          <li>
+            <span class="tid">T1</span>Add <code>Public bool</code> field to
+            <code>api.Route</code> struct
+            (<code>pkg/modules/api/api.go:74</code>). Mirror
+            <code>DisableTelemetry</code> Godoc style.
+          </li>
+          <li>
+            <span class="tid">T2</span>Set <code>Public: true</code> on the
+            route returned by
+            <code>pkg/modules/prometheus/prometheus.go:186-194</code>.
+          </li>
+        </ul>
+      </div>
+
+      <div class="phase-block">
+        <h3>
+          <span
+            class="phase-letter"
+            style="
+              background: var(--accent);
+              border-radius: 50%;
+              width: 22px;
+              height: 22px;
+              line-height: 22px;
+              text-align: center;
+              color: white;
+            "
+            >B</span
+          >
+          New auth implementation
+        </h3>
+        <ul class="tasks">
+          <li>
+            <span class="tid">T3</span>Add
+            <code
+              >apiKeyMiddleware(keys []string, logger *slog.Logger, counter
+              metric.Int64Counter) echo.MiddlewareFunc</code
+            >
+            in <code>middlewares.go</code>. Constant-time compare against every
+            key (no short-circuit), 401 on miss with WARN log + counter
+            increment. Counter created once at construction via
+            <code>gotenberg.Meter()</code>.
+          </li>
+          <li>
+            <span class="tid">T4</span>Replace <code>basicAuthUsername</code>,
+            <code>basicAuthPassword</code> fields on <code>Api</code> struct
+            (<code>api.go:40-41</code>) with <code>apiKeys []string</code>.
+          </li>
+          <li>
+            <span class="tid">T5</span>Register
+            <code>--api-enable-api-key</code> flag (<code>api.go:199</code>
+            area). In <code>Provision()</code>: read
+            <code>GOTENBERG_API_KEYS</code> via
+            <code>gotenberg.StringEnv</code>, split on comma, trim, drop
+            empties; fail-fast if result is empty or any key &lt; 16 chars.
+            Error message must NOT contain key values.
+          </li>
+        </ul>
+      </div>
+
+      <div class="phase-block">
+        <h3>
+          <span
+            class="phase-letter"
+            style="
+              background: var(--accent);
+              border-radius: 50%;
+              width: 22px;
+              height: 22px;
+              line-height: 22px;
+              text-align: center;
+              color: white;
+            "
+            >C</span
+          >
+          Wire and deprecate
+        </h3>
+        <ul class="tasks">
+          <li>
+            <span class="tid">T6</span
+            ><code>fs.MarkDeprecated("api-enable-basic-auth", ...)</code>. In
+            <code>Provision</code>, if
+            <code>GOTENBERG_API_BASIC_AUTH_USERNAME</code> or
+            <code>_PASSWORD</code> are set, log one combined WARN. Do not act on
+            the values.
+          </li>
+          <li>
+            <span class="tid">T7</span>Remove the
+            <code>securityMiddleware</code> variable
+            (<code>api.go:510-520</code>). In the per-route loop
+            (<code>api.go:522-543</code>), apply
+            <code>apiKeyMiddleware</code> only when
+            <code>!route.Public &amp;&amp; len(a.apiKeys) &gt; 0</code>.
+          </li>
+          <li>
+            <span class="tid">T8</span>Hardcoded routes: drop
+            <code>securityMiddleware</code> from
+            <code>/</code> (<code>:551</code>),
+            <code>/favicon.ico</code> (<code>:560</code>), and
+            <code>/version</code> (<code>:591</code>). Replace it on
+            <code>/debug</code> (<code>:601</code>) with conditional
+            <code>apiKeyMiddleware</code>. Leave <code>/health</code> untouched.
+          </li>
+          <li>
+            <span class="tid">T9</span>Delete the old
+            <code>basicAuthMiddleware</code> function
+            (<code>middlewares.go:319-328</code>).
+          </li>
+        </ul>
+      </div>
+
+      <div class="phase-block">
+        <h3>
+          <span
+            class="phase-letter"
+            style="
+              background: var(--accent);
+              border-radius: 50%;
+              width: 22px;
+              height: 22px;
+              line-height: 22px;
+              text-align: center;
+              color: white;
+            "
+            >D</span
+          >
+          Tests
+        </h3>
+        <ul class="tasks">
+          <li>
+            <span class="tid">T10</span>Table-driven unit tests for
+            <code>apiKeyMiddleware</code> in <code>middlewares_test.go</code>.
+            Cases: header missing, header empty, single key match, single key
+            wrong, three keys match-on-last, three keys all-miss, plus an
+            assertion that the comparison loop is independent of match position.
+          </li>
+          <li>
+            <span class="tid">T11</span>Unit tests for
+            <code>Provision</code> validation in <code>api_test.go</code>: env
+            unset → err; env empty → err; env all-whitespace → err; env contains
+            short key → err; valid multi-key env succeeds; trailing commas /
+            empty entries are dropped gracefully.
+          </li>
+          <li>
+            <span class="tid">T12</span>Create
+            <code>test/integration/features/api_key_auth.feature</code> with tag
+            <code>@api-key-auth</code>. Nine scenarios including public-route
+            exemption (<code>/health</code>, <code>/version</code>,
+            <code>/prometheus/metrics</code>), <code>/debug</code> stays
+            protected, and startup-fails-on-empty.
+          </li>
+          <li>
+            <span class="tid">T13</span>Add step definitions in
+            <code>test/integration/scenario/</code> to inject
+            <code>x-api-key</code> on configurable steps. Reuse existing HTTP
+            helpers.
+          </li>
+        </ul>
+      </div>
+
+      <div class="phase-block">
+        <h3>
+          <span
+            class="phase-letter"
+            style="
+              background: var(--warn);
+              border-radius: 50%;
+              width: 22px;
+              height: 22px;
+              line-height: 22px;
+              text-align: center;
+              color: white;
+            "
+            >E</span
+          >
+          Config and operator docs
+        </h3>
+        <ul class="tasks">
+          <li>
+            <span class="tid">T14</span><code>compose.yaml</code>: comment out
+            the Basic Auth env vars; add
+            <code>API_ENABLE_API_KEY=false</code> and
+            <code>GOTENBERG_API_KEYS=</code> with inline guidance.
+          </li>
+          <li>
+            <span class="tid">T15</span><code>Makefile</code> env defaults block
+            (around <code>API_ENABLE_BASIC_AUTH=false</code>): keep the old line
+            for the deprecation cycle, add
+            <code>API_ENABLE_API_KEY=false</code> and
+            <code>GOTENBERG_API_KEYS=</code>.
+          </li>
+          <li>
+            <span class="tid">T16</span><code>.bruno/</code>: declare collection
+            variable <code>api_key</code> (create env scaffold if absent). Add
+            header <code>x-api-key: {{api_key}}</code> to every
+            <code>.bru</code> under <code>/forms/*</code> and
+            <code>/debug</code>. Update <code>.bruno/README.md</code>.
+          </li>
+          <li>
+            <span class="tid">T17</span>One paragraph +
+            <code>curl</code> example in README or internal runbook. Skip if no
+            public README.
+          </li>
+        </ul>
+      </div>
+
+      <div
+        class="phase-block"
+        style="border-left: 3px solid var(--pass); background: var(--pass-soft)"
+      >
+        <h3>
+          <span
+            class="phase-letter"
+            style="
+              background: var(--pass);
+              border-radius: 50%;
+              width: 22px;
+              height: 22px;
+              line-height: 22px;
+              text-align: center;
+              color: white;
+            "
+            >F</span
+          >
+          Verification gates
+        </h3>
+        <ul class="tasks">
+          <li>
+            <span class="tid">V1</span
+            ><code
+              >make fmt &amp;&amp; make lint &amp;&amp; make prettify &amp;&amp;
+              make lint-prettier</code
+            >
+            — zero warnings.
+          </li>
+          <li>
+            <span class="tid">V2</span><code>make test-unit</code> — passes.
+          </li>
+          <li>
+            <span class="tid">V3</span
+            ><code
+              >make build &amp;&amp; make test-integration
+              TAGS=api-key-auth</code
+            >
+            — passes. Re-run <code>chromium-convert-html</code> and
+            <code>pdfengines-merge</code> tags to confirm no regression on
+            already-protected routes.
+          </li>
+          <li>
+            <span class="tid">V4</span>Manual smoke via
+            <code>make run</code> with <code>API_ENABLE_API_KEY=true</code> and
+            two configured keys: <code>/health</code> (200, no header),
+            <code>/prometheus/metrics</code> (200, no header),
+            <code>/forms/chromium/convert/url</code> (401 without, 401 with
+            wrong, 200 with correct), <code>/debug</code> (401 without, 200 with
+            correct).
+          </li>
+        </ul>
+      </div>
+
+      <h2>Risks and watch-outs</h2>
+      <ul class="risks">
+        <li>
+          <strong>Middleware-chain ordering.</strong>
+          <code>apiKeyMiddleware</code> must mount before
+          <code>contextMiddleware</code> so unauthenticated requests do not
+          consume body-limit / file-staging work. The existing Basic Auth flow
+          already does this — preserve the ordering.
+        </li>
+        <li>
+          <strong>Counter creation cost.</strong> Create the
+          <code>Int64Counter</code> once at middleware construction (during
+          <code>Start()</code>) and capture in the closure. Re-creating per
+          request silently works but allocates.
+        </li>
+        <li>
+          <strong>Deprecation WARN-once.</strong> Log at
+          <code>Provision</code> time, not per request. If both old env vars are
+          set, log a single combined message.
+        </li>
+        <li>
+          <strong><code>X-Forwarded-For</code> accuracy.</strong>
+          <code>c.RealIP()</code> reports the proxy IP if Gotenberg sits behind
+          an ingress that does not forward client IPs. Operationally accept
+          this; do not invent a fallback parser.
+        </li>
+        <li>
+          <strong>Bruno env file may not exist.</strong> If
+          <code>.bruno/environments/</code> is absent, T16 needs to create the
+          scaffold. Inspect first.
+        </li>
+      </ul>
+
+      <h2>Out of scope (per ADR 0001)</h2>
+      <ul class="tight out-of-scope">
+        <li>Dynamic key issuance endpoint or any persistence of keys.</li>
+        <li>Per-key labels, scopes, or consumer attribution in logs.</li>
+        <li>
+          A configurable header name. The header is literally
+          <code>x-api-key</code>.
+        </li>
+        <li>In-process rate limiting of auth failures.</li>
+        <li>Hashing keys at rest in the env.</li>
+      </ul>
+
+      <footer>
+        Paired with <code>0001-x-api-key-replaces-basic-auth.md</code>. This
+        HTML companion is for human review; the Markdown file is the
+        agent-facing source of record. Source design:
+        <code>docs/adr/0001-*</code>.
+      </footer>
+    </div>
+  </body>
+</html>
