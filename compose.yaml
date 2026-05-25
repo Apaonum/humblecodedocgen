@@ -4,8 +4,11 @@ services:
     ports:
       - "${API_PORT}:${API_PORT}"
     environment:
-      GOTENBERG_API_BASIC_AUTH_USERNAME: ${GOTENBERG_API_BASIC_AUTH_USERNAME}
-      GOTENBERG_API_BASIC_AUTH_PASSWORD: ${GOTENBERG_API_BASIC_AUTH_PASSWORD}
+      # Deprecated: basic auth has been replaced by x-api-key authentication.
+      # GOTENBERG_API_BASIC_AUTH_USERNAME: ${GOTENBERG_API_BASIC_AUTH_USERNAME}
+      # GOTENBERG_API_BASIC_AUTH_PASSWORD: ${GOTENBERG_API_BASIC_AUTH_PASSWORD}
+      # API key authentication (replaces basic auth)
+      # GOTENBERG_API_KEYS: ""  # Comma-separated keys, each ≥16 chars. Example: openssl rand -hex 32
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME}
       OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER}
       OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER}
@@ -27,6 +30,7 @@ services:
       - "--api-root-path=${API_ROOT_PATH}"
       - "--api-correlation-id-header=${API_CORRELATION_ID_HEADER}"
       - "--api-enable-basic-auth=${API_ENABLE_BASIC_AUTH}"
+      - "--api-enable-api-key=${API_ENABLE_API_KEY}"
       - "--api-download-from-allow-list=${API_DOWNLOAD_FROM_ALLOW_LIST}"
       - "--api-download-from-deny-list=${API_DOWNLOAD_FROM_DENY_LIST}"
       - "--api-download-from-max-retry=${API_DOWNLOAD_FROM_MAX_RETRY}"

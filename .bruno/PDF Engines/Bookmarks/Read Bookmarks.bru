@@ -15,6 +15,7 @@ body:multipart-form {
 }
 
 headers {
+  ~x-api-key: {{api_key}}
   ~Gotenberg-Webhook-Url: http://localhost:8080/webhook
   ~Gotenberg-Webhook-Error-Url: http://localhost:8080/webhook/error
   ~Gotenberg-Webhook-Events-Url: http://localhost:8080/webhook/events

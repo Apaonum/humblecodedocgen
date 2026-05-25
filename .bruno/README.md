@@ -63,3 +63,10 @@ headers {
 3. For file upload fields (`files`, `watermark`, `stamp`, `embeds`), use `@file(...)` with a suitable test file.
 4. Verify the URL path matches the route's `Path` field exactly.
 5. For new module folders, keep the naming consistent (e.g., `PDF Engines/Rotate/`).
+
+## API key authentication
+
+Set `api_key` in your Bruno environment to the value configured in `GOTENBERG_API_KEYS`.
+Generate a key: `openssl rand -hex 32`
+
+The `~x-api-key: {{api_key}}` header is present as an optional entry on all protected routes. Enable it in Bruno by removing the `~` prefix, or set the `api_key` environment variable and Bruno will include it automatically when the header is uncommented.

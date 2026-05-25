@@ -34,6 +34,7 @@ body:multipart-form {
 }
 
 headers {
+  ~x-api-key: {{api_key}}
   ~Gotenberg-Output-Filename: split
   ~Gotenberg-Webhook-Url: http://localhost:8080/webhook
   ~Gotenberg-Webhook-Error-Url: http://localhost:8080/webhook/error

@@ -188,6 +188,7 @@ func (mod *Prometheus) Routes() ([]api.Route, error) {
 			Method:           http.MethodGet,
 			Path:             mod.metricsPath,
 			DisableTelemetry: mod.disableRouteTelemetry,
+			Public:           true,
 			Handler: echo.WrapHandler(
 				promhttp.HandlerFor(mod.registry, promhttp.HandlerOpts{}),
 			),

@@ -38,6 +38,29 @@ curl \
   -o invoice.pdf
 ```
 
+## Authentication
+
+Enable API key authentication with `--api-enable-api-key`. Provide comma-separated keys in `GOTENBERG_API_KEYS` (each key must be at least 16 characters):
+
+```bash
+docker run --rm -p 3000:3000 \
+  -e API_ENABLE_API_KEY=true \
+  -e GOTENBERG_API_KEYS=$(openssl rand -hex 32) \
+  gotenberg/gotenberg:8
+```
+
+Send requests with the `x-api-key` header:
+
+```bash
+curl \
+  --request POST http://localhost:3000/forms/chromium/convert/url \
+  --header "x-api-key: your-key-here" \
+  --form url=https://sparksuite.github.io/simple-html-invoice-template/ \
+  -o invoice.pdf
+```
+
+Public routes (`/health`, `/version`, `/prometheus/metrics`) do not require authentication.
+
 ## Features
 
 - **HTML, URL, Markdown to PDF** via Headless Chromium
